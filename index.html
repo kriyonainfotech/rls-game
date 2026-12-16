@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Real Life Shooter</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
+  video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
+  #hud{position:fixed;inset:0;pointer-events:none;display:none}
+  #cross{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px}
+  #cross:before,#cross:after{content:"";position:absolute;background:#ff3b3b;box-shadow:0 0 6px #000}
+  #cross:before{left:50%;top:0;width:2px;height:100%;margin-left:-1px;-webkit-mask:linear-gradient(#000 35%,transparent 35% 65%,#000 65%);mask:linear-gradient(#000 35%,transparent 35% 65%,#000 65%)}
+  #cross:after{top:50%;left:0;height:2px;width:100%;margin-top:-1px;-webkit-mask:linear-gradient(90deg,#000 35%,transparent 35% 65%,#000 65%);mask:linear-gradient(90deg,#000 35%,transparent 35% 65%,#000 65%)}
+  #cross.hot:before,#cross.hot:after{background:#7CFF3B}
+  #hit{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;opacity:0;transition:opacity .15s}
+  #hit:before,#hit:after{content:"";position:absolute;left:50%;top:0;width:3px;height:100%;background:#fff;transform:rotate(45deg)}
+  #hit:after{transform:rotate(-45deg)}
+  #hit.show{opacity:1;transition:none}
+  #hit.head:before,#hit.head:after{background:#ff2d2d}
+  .top{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .pill{background:rgba(0,0,0,.45);border-radius:10px;padding:6px 12px;font-weight:700;font-size:14px;backdrop-filter:blur(4px)}
+  #feed{display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:60%}
+  .kill{background:rgba(0,0,0,.55);border-left:3px solid #ff3b3b;padding:4px 10px;border-radius:6px;font-size:13px;font-weight:600;animation:in .25s}
+  @keyframes in{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+  #banner{position:absolute;left:0;right:0;top:22%;text-align:center;font-size:clamp(28px,9vw,64px);font-weight:900;letter-spacing:2px;color:#ffd400;text-shadow:0 0 18px #ff6a00,0 4px 0 #7a2c00;opacity:0;transform:scale(.6)}
+  #banner.show{animation:pop 1.3s ease-out}
+  @keyframes pop{0%{opacity:0;transform:scale(.4)}15%{opacity:1;transform:scale(1.15)}30%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(1)}}
+  #hpwrap{position:absolute;left:12px;bottom:calc(env(safe-area-inset-bottom) + 16px);width:34%;max-width:240px}
+  #hp{height:12px;background:rgba(0,0,0,.5);border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.4)}
+  #hp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#27d96b,#b6ff3b)}
+  #ammo{position:absolute;right:130px;bottom:calc(env(safe-area-inset-bottom) + 28px);font-size:26px;font-weight:900;text-shadow:0 2px 6px #000}
+  #ammo small{font-size:14px;opacity:.8}
+  #fire{position:absolute;right:20px;bottom:calc(env(safe-area-inset-bottom) + 20px);width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff7a5c,#d3202a);border:4px solid rgba(255,255,255,.85);pointer-events:auto;box-shadow:0 0 18px rgba(255,40,40,.6);font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center}
+  #fire:active{transform:scale(.92)}
+  #reload{position:absolute;right:26px;bottom:calc(env(safe-area-inset-bottom) + 130px);width:56px;height:56px;border-radius:50%;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.7);pointer-events:auto;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}
+  #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+  #dmg{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 30px #f00;opacity:0;transition:opacity .4s}
+  #menu{position:fixed;inset:0;background:radial-gradient(circle at 50% 30%,#2a0f12,#0a0a0d);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:14px}
+  #menu h1{margin:0;font-size:clamp(32px,9vw,56px);font-weight:900;letter-spacing:1px;color:#ffd400;text-shadow:0 4px 0 #7a2c00}
+  #menu p{margin:0;max-width:420px;opacity:.85;line-height:1.45;font-size:15px}
+  button.go{background:#ff3b3b;color:#fff;border:0;border-radius:14px;padding:16px 36px;font-size:20px;font-weight:900;box-shadow:0 6px 0 #8a1717}
+  button.go:active{transform:translateY(3px);box-shadow:0 3px 0 #8a1717}
+  #status{font-size:13px;opacity:.7;min-height:18px}
+  #over{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+  #over h2{margin:0;font-size:44px;color:#ff3b3b}
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<div id="flash"></div><div id="dmg"></div>
+
+<div id="hud">
+  <div class="top">
+    <div class="pill">KILLS <span id="kills">0</span> &nbsp;•&nbsp; <span id="time">02:00</span></div>
+    <div id="feed"></div>
+  </div>
+  <div id="cross"></div><div id="hit"></div>
+  <div id="banner"></div>
+  <div id="hpwrap"><div id="hp"><i></i></div></div>
+  <div id="ammo"><span id="mag">30</span><small> / ∞</small></div>
+  <div id="reload">RELOAD</div>
+  <div id="fire">FIRE</div>
+</div>
+
+<div id="menu">
+  <h1>REAL LIFE<br>SHOOTER</h1>
+  <p>Phone ko landscape me pakdo. Dost ko ghar me chhupao. Camera se dhundo, crosshair uspe lao aur FIRE dabao. Headshot = double damage!</p>
+  <button class="go" id="start">START</button>
+  <div id="status"></div>
+</div>
+
+<div id="over"><h2 id="overT">TIME UP</h2><div id="overS" style="font-size:20px"></div><button class="go" id="again">PLAY AGAIN</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const cam=$('cam'),cross=$('cross'),hit=$('hit');
+let model=null,people=[],running=false,kills=0,mag=30,hp=100,timeLeft=120,reloading=false;
+let lastKillAt=0,comboCount=0,downUntil=new Map(),fireTimer=null,lastShot=0;
+const GAME_SECONDS=120, MAG=30, FIRE_GAP=110;
+
+// ---------- audio ----------
+let ac;
+function beep(f,d,type='square',v=.15,slide=0){
+  if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,ac.currentTime);
+  if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),ac.currentTime+d);
+  g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);
+  o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d);
+}
+function noise(d,v=.25){
+  if(!ac)return;const n=ac.sampleRate*d,b=ac.createBuffer(1,n,ac.sampleRate),a=b.getChannelData(0);
+  for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);
+  const s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;g.gain.value=v;s.connect(g).connect(ac.destination);s.start();
+}
+const sfx={
+  shot(){noise(.09,.3);beep(160,.09,'sawtooth',.12,-90)},
+  hit(){beep(900,.06,'triangle',.18)},
+  head(){beep(1400,.09,'triangle',.22);beep(700,.12,'square',.1)},
+  kill(){beep(500,.1,'square',.15);setTimeout(()=>beep(800,.15,'square',.15),90)},
+  empty(){beep(300,.04,'square',.1)},
+  reload(){beep(240,.06,'square',.1);setTimeout(()=>beep(340,.08,'square',.1),600)},
+  hurt(){beep(120,.25,'sawtooth',.2,-60)}
+};
+
+// ---------- camera + model ----------
+async function startCamera(){
+  const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+  cam.srcObject=s;await cam.play();
+}
+async function loadModel(){
+  $('status').textContent='AI load ho raha hai…';
+  model=await cocoSsd.load({base:'lite_mobilenet_v2'});
+}
+async function detectLoop(){
+  while(true){
+    if(running&&model&&cam.videoWidth){
+      try{
+        const r=await model.detect(cam,6,0.45);
+        people=r.filter(p=>p.class==='person').map(p=>({x:p.bbox[0],y:p.bbox[1],w:p.bbox[2],h:p.bbox[3],id:Math.round((p.bbox[0]+p.bbox[2]/2)/120)}));
+        updateCross();
+      }catch(e){}
+    }
+    await new Promise(r=>setTimeout(r,90));
+  }
+}
+// map screen point (center) to video pixel coordinates (object-fit: cover)
+function screenToVideo(sx,sy){
+  const vw=cam.videoWidth,vh=cam.videoHeight,W=innerWidth,H=innerHeight;
+  const sc=Math.max(W/vw,H/vh),ox=(vw*sc-W)/2,oy=(vh*sc-H)/2;
+  return{x:(sx+ox)/sc,y:(sy+oy)/sc};
+}
+function targetAtCrosshair(){
+  if(!cam.videoWidth)return null;
+  const p=screenToVideo(innerWidth/2,innerHeight/2);
+  for(const t of people){
+    if(p.x>=t.x&&p.x<=t.x+t.w&&p.y>=t.y&&p.y<=t.y+t.h){
+      const head=(p.y-t.y)<t.h*.22;
+      return{t,head};
+    }
+  }
+  return null;
+}
+function updateCross(){cross.classList.toggle('hot',!!targetAtCrosshair())}
+
+// ---------- game ----------
+function say(msg,cls=''){
+  const d=document.createElement('div');d.className='kill '+cls;d.innerHTML=msg;$('feed').appendChild(d);
+  setTimeout(()=>d.remove(),3500);while($('feed').children.length>4)$('feed').firstChild.remove();
+}
+function banner(txt){const b=$('banner');b.textContent=txt;b.classList.remove('show');void b.offsetWidth;b.classList.add('show')}
+function flash(){const f=$('flash');f.style.transition='none';f.style.opacity=.35;requestAnimationFrame(()=>{f.style.transition='opacity .12s';f.style.opacity=0})}
+function marker(head){hit.className='show'+(head?' head':'');setTimeout(()=>hit.className='',90)}
+function setMag(){$('mag').textContent=reloading?'…':mag}
+
+function shoot(){
+  if(!running)return;
+  const now=performance.now();if(now-lastShot<FIRE_GAP)return;
+  if(reloading)return;
+  if(mag<=0){sfx.empty();reload();return}
+  lastShot=now;mag--;setMag();sfx.shot();flash();navigator.vibrate&&navigator.vibrate(15);
+  const h=targetAtCrosshair();
+  if(h){
+    const key=h.t.id;
+    if(performance.now()<(downUntil.get(key)||0))return;
+    const dmg=h.head?60:30;
+    h.t.hpLeft=(h.t.hpLeft??100)-dmg;
+    // simple per-person health memory
+    const mem=window.__hp||(window.__hp={});
+    mem[key]=(mem[key]??100)-dmg;
+    marker(h.head);h.head?sfx.head():sfx.hit();
+    if(mem[key]<=0){
+      mem[key]=100;downUntil.set(key,performance.now()+3500);
+      kills++;$('kills').textContent=kills;sfx.kill();
+      const t=performance.now();comboCount=(t-lastKillAt<5000)?comboCount+1:1;lastKillAt=t;
+      say('YOU <b>⚔</b> Player'+(h.head?' <span style="color:#ff5252">HEADSHOT</span>':''));
+      banner(comboCount===1?(h.head?'HEADSHOT!':'ELIMINATED'):comboCount===2?'DOUBLE KILL':comboCount===3?'TRIPLE KILL':comboCount+'X KILL');
+      timeLeft=Math.min(timeLeft+10,GAME_SECONDS);
+    }
+  }
+}
+function reload(){
+  if(reloading||mag===MAG)return;reloading=true;setMag();sfx.reload();
+  setTimeout(()=>{mag=MAG;reloading=false;setMag()},1300);
+}
+function damage(n){
+  hp=Math.max(0,hp-n);$('hp').firstElementChild.style.width=hp+'%';sfx.hurt();
+  const d=$('dmg');d.style.opacity=1;setTimeout(()=>d.style.opacity=0,200);
+  navigator.vibrate&&navigator.vibrate(60);
+  if(hp<=0)end('YOU DIED');
+}
+// the hidden friend can also "snipe" you if you stand in the open too long near him: if a person is big in frame (close) for a while, you take damage
+let closeSince=0;
+function threatTick(){
+  if(!running)return;
+  const W=cam.videoWidth,H=cam.videoHeight;if(!W)return;
+  const big=people.some(t=>t.w*t.h>W*H*.28);
+  if(big){if(!closeSince)closeSince=performance.now();else if(performance.now()-closeSince>1500){damage(8);closeSince=performance.now()}}
+  else closeSince=0;
+}
+function tickTimer(){
+  if(!running)return;
+  timeLeft--;const m=String(Math.floor(timeLeft/60)).padStart(2,'0'),s=String(timeLeft%60).padStart(2,'0');
+  $('time').textContent=m+':'+s;if(timeLeft<=0)end('TIME UP');
+}
+let timerI,threatI;
+function begin(){
+  kills=0;mag=MAG;hp=100;timeLeft=GAME_SECONDS;reloading=false;comboCount=0;window.__hp={};downUntil.clear();
+  $('kills').textContent=0;setMag();$('hp').firstElementChild.style.width='100%';$('time').textContent='02:00';$('feed').innerHTML='';
+  $('over').style.display='none';$('hud').style.display='block';running=true;
+  clearInterval(timerI);clearInterval(threatI);timerI=setInterval(tickTimer,1000);threatI=setInterval(threatTick,500);
+  say('Match start! Dost ko dhundo 🔍');
+}
+function end(t){
+  running=false;clearInterval(timerI);clearInterval(threatI);
+  $('overT').textContent=t;$('overS').textContent='Kills: '+kills;$('over').style.display='flex';
+}
+
+// ---------- input ----------
+const fire=$('fire');
+function down(e){e.preventDefault();shoot();fireTimer=setInterval(shoot,FIRE_GAP)}
+function up(){clearInterval(fireTimer)}
+fire.addEventListener('touchstart',down,{passive:false});fire.addEventListener('mousedown',down);
+['touchend','touchcancel','mouseup','mouseleave'].forEach(ev=>fire.addEventListener(ev,up));
+$('reload').addEventListener('click',reload);
+addEventListener('keydown',e=>{if(e.code==='Space')shoot();if(e.key==='r')reload()});
+
+$('start').onclick=async()=>{
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    $('status').textContent='Camera permission do…';
+    await startCamera();
+    if(!model)await loadModel();
+    $('menu').style.display='none';
+    try{await document.documentElement.requestFullscreen?.();await screen.orientation?.lock?.('landscape')}catch(e){}
+    begin();
+  }catch(err){
+    $('status').textContent='Error: '+(err.message||err)+' (HTTPS pe kholo aur camera allow karo)';
+  }
+};
+$('again').onclick=begin;
+detectLoop();
+</script>
+</body>
+</html>
